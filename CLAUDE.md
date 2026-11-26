@@ -410,8 +410,9 @@ As of 2026-10-27 (`dev` frozen since 2026-10-25 for the Breakpoint demo):
 **461/461 tests green (1 `shared` + 231 `mercs_server` lib + 2 `aar_determinism` + 156
 `db_infrastructure` + 71 `sim_engine`; single-threaded, verified at `dbbcd84` on rustc
 1.99.1). Workspace version `0.3.0`. `.sqlx/` holds 77 files; the latest migration is
-`0032_usable_replacement_and_card_provenance`. `main` = `dev` = `dbbcd84` (INF-6d, deployed
-2026-10-25; joins ON in production since that day).
+`0032_usable_replacement_and_card_provenance`. Production `main` = `cc4a7e3` (deployed
+2026-11-26: `dbbcd84` INF-6d + the website CTA + the `url` 2.5.9 bump, RUSTSEC-2026-0592);
+joins ON in production since 2026-10-25.
 Next: the Breakpoint freeze; no §5b until 2026-11-18. Demo work runs on the `breakpoint`
 branch (`Wiki/GDD/Breakpoint_Demo_Plan.md`) and comes back here as reviewed keeper bricks
 after the freeze.** Any brick that changes what `resolve_mission` produces for
