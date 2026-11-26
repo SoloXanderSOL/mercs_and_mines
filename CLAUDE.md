@@ -56,7 +56,7 @@ Infrastructure tracks, all complete; detail in `Wiki/GDD/Phase_1_Alpha_Foundatio
 - **INF-6c-2a** (GAP-77): complete, deployed 2026-10-23.
 - **INF-6c-2b-1** (GAP-79, GAP-80): complete, deployed 2026-10-23.
 - **INF-6c-2b-2** (ODQ-48): complete, deployed 2026-10-23.
-- **INF-6d** (GAP-81, GAP-82): complete, deployed 2026-10-25; production `dbbcd84`.
+- **INF-6d** (GAP-81, GAP-82): complete, deployed 2026-10-25; production `cc4a7e3` since 2026-11-26 (the `url` 2.5.9 bump, RUSTSEC-2026-0592).
 
 Standing rules kept from the history (verbatim; no other home):
 
