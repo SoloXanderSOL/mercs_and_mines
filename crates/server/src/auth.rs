@@ -322,6 +322,15 @@ mod tests {
 
     const NOW: i64 = 1_000_000;
 
+    /// SHA-256 stays SHA-256 across `sha2` upgrades: the expected bytes are the FIPS 180-2
+    /// test vector for "abc", not computed by `sha2`. `integrity.rs` hashes with the same
+    /// digest, so this also guards the input-log hash.
+    #[test]
+    fn challenge_key_is_sha256_of_the_text() {
+        let hex: String = challenge_key("abc").iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+
     fn challenge(expires_at: i64) -> PendingChallenge {
         PendingChallenge {
             wallet_address: "w".into(),
