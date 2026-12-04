@@ -385,7 +385,7 @@ As of 2026-10-27 (`dev` frozen since 2026-10-25 for the Breakpoint demo):
   (`a374602`).**
 - **INF-6d (infrastructure; WebSocket caps, GAP-82, GAP-81):** Built at `84d655f`
   (toolchain pin) + `53d4c72` (code + tests) + `de136e1` (`audit.yml`). **The toolchain is
-  pinned to rustc 1.99.1 by `rust-toolchain.toml` (GAP-82),** so WSL, CI and production
+  pinned by `rust-toolchain.toml` (GAP-82; rustc 1.100.1 since `52fc384`, 2026-12-04),** so WSL, CI and production
   build on one compiler; a bump is its own commit with a full build, test run and audit.
   CI keeps `dtolnay/rust-toolchain@stable` and the file wins at the first cargo call (a
   `rustc --version` step logs the real compiler). Negatives still mutate conditions or
@@ -404,12 +404,12 @@ As of 2026-10-27 (`dev` frozen since 2026-10-25 for the Breakpoint demo):
   The one-sender fan-out is still GAP-75 → 5b-2. A peer that stops reading but keeps TCP
   open can park its handler in `socket.send().await` (memory bounded at 64 events). Live
   socket tests serve through `routes::serve_on_loopback` (`cfg(test)`) and connect with
-  the dev-dependencies `tokio-tungstenite` 0.24 + `futures-util` 0.3. No R7, no migration,
+  the dev-dependencies `tokio-tungstenite` (0.30 since `dac8cbc`) + `futures-util` 0.3. No R7, no migration,
   no `.sqlx/` change. **Pushed and deployed 2026-10-25.**
 
-**461/461 tests green (1 `shared` + 231 `mercs_server` lib + 2 `aar_determinism` + 156
-`db_infrastructure` + 71 `sim_engine`; single-threaded, verified at `dbbcd84` on rustc
-1.99.1). Workspace version `0.3.0`. `.sqlx/` holds 77 files; the latest migration is
+**462/462 tests green (1 `shared` + 232 `mercs_server` lib + 2 `aar_determinism` + 156
+`db_infrastructure` + 71 `sim_engine`; single-threaded, verified at `52fc384` on rustc
+1.100.1, after the 2026-12-04 dependency maintenance). Workspace version `0.3.0`. `.sqlx/` holds 77 files; the latest migration is
 `0032_usable_replacement_and_card_provenance`. Production `main` = `cc4a7e3` (deployed
 2026-11-26: `dbbcd84` INF-6d + the website CTA + the `url` 2.5.9 bump, RUSTSEC-2026-0592);
 joins ON in production since 2026-10-25.
@@ -723,7 +723,7 @@ Cargo flags such as `--no-fail-fast` go **before** `--`; after it they are passe
 test binary, which rejects them.
 
 **Deploy harness:** `bash deploy/test_remote_deploy.sh` runs the real deploy script
-against shims (13 scenarios, about 20 s, no root or network needed). Run it after any
+against shims (18 scenarios, about 20 s, no root or network needed). Run it after any
 change under `deploy/`. Knobs: `FAIL_RESTART=<n>` fails the n-th restart; `SUDO_DENY=1`
 refuses every privileged call, the probe included. A new branch in the script gets a
 scenario. The `deploy-script` CI job also lints both scripts with `shellcheck`, which is
