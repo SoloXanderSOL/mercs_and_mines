@@ -58,7 +58,7 @@ pub fn generate_report_id(rng: &mut Rng) -> String {
 /// `Rng::new`. This function must never touch the Mulberry32 algorithm.
 pub fn generate_seed() -> u32 {
     let mut bytes = [0u8; 4];
-    getrandom::getrandom(&mut bytes).expect("OS RNG unavailable");
+    getrandom::fill(&mut bytes).expect("OS RNG unavailable");
     u32::from_ne_bytes(bytes)
 }
 
