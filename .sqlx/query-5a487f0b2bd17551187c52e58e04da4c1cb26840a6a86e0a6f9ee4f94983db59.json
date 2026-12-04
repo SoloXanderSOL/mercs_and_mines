@@ -6,22 +6,46 @@
       {
         "ordinal": 0,
         "name": "stress",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "commander_records",
+            "name": "stress"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "xp",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "commander_records",
+            "name": "xp"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "rank",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "commander_records",
+            "name": "rank"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "is_kia",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "commander_records",
+            "name": "is_kia"
+          }
+        }
       }
     ],
     "parameters": {

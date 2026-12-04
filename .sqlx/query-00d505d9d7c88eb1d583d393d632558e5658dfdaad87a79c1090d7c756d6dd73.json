@@ -6,47 +6,101 @@
       {
         "ordinal": 0,
         "name": "log_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "input_logs",
+            "name": "log_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "session_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "input_logs",
+            "name": "session_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "tick",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "input_logs",
+            "name": "tick"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "seq",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "input_logs",
+            "name": "seq"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "event_type",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "input_logs",
+            "name": "event_type"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "player_id",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "input_logs",
+            "name": "player_id"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "payload: serde_json::Value",
-        "type_info": "Jsonb"
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "input_logs",
+            "name": "payload"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "narrative_event",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "input_logs",
+            "name": "narrative_event"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "recorded_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "input_logs",
+            "name": "recorded_at"
+          }
+        }
       }
     ],
     "parameters": {

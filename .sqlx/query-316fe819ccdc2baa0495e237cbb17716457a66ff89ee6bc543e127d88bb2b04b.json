@@ -6,57 +6,123 @@
       {
         "ordinal": 0,
         "name": "advisor_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "advisor_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "campaign_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "campaign_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "player_wallet",
-        "type_info": "Bytea"
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "player_wallet"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "name",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "rank",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "rank"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "origin",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "origin"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "faction_bias",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "faction_bias"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "specialization",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "specialization"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "quirk",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "quirk"
+          }
+        }
       },
       {
         "ordinal": 9,
         "name": "prng_seed_state",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "prng_seed_state"
+          }
+        }
       },
       {
         "ordinal": 10,
         "name": "created_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "advisor_records",
+            "name": "created_at"
+          }
+        }
       }
     ],
     "parameters": {

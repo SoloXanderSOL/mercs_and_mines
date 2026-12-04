@@ -6,7 +6,13 @@
       {
         "ordinal": 0,
         "name": "gcn_balance",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "player_accounts",
+            "name": "gcn_balance"
+          }
+        }
       }
     ],
     "parameters": {

@@ -6,72 +6,156 @@
       {
         "ordinal": 0,
         "name": "augmentee_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "augmentee_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "campaign_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "campaign_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "player_wallet",
-        "type_info": "Bytea"
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "player_wallet"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "section_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "section_id"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "crew_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "crew_id"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "slot",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "slot"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "name",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "callsign",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "callsign"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "augment",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "augment"
+          }
+        }
       },
       {
         "ordinal": 9,
         "name": "fitting_source",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "fitting_source"
+          }
+        }
       },
       {
         "ordinal": 10,
         "name": "casualty_class",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "casualty_class"
+          }
+        }
       },
       {
         "ordinal": 11,
         "name": "fate_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "fate_at"
+          }
+        }
       },
       {
         "ordinal": 12,
         "name": "prng_seed_state",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "prng_seed_state"
+          }
+        }
       },
       {
         "ordinal": 13,
         "name": "created_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "augmentee_records",
+            "name": "created_at"
+          }
+        }
       }
     ],
     "parameters": {

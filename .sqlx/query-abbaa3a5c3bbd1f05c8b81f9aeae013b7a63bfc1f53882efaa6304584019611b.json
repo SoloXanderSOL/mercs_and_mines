@@ -6,42 +6,90 @@
       {
         "ordinal": 0,
         "name": "entry_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "gcn_transaction_ledger",
+            "name": "entry_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "wallet_address",
-        "type_info": "Bytea"
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "gcn_transaction_ledger",
+            "name": "wallet_address"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "delta",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "gcn_transaction_ledger",
+            "name": "delta"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "balance_after",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "gcn_transaction_ledger",
+            "name": "balance_after"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "entry_type",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "gcn_transaction_ledger",
+            "name": "entry_type"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "session_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "gcn_transaction_ledger",
+            "name": "session_id"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "memo",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "gcn_transaction_ledger",
+            "name": "memo"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "recorded_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "gcn_transaction_ledger",
+            "name": "recorded_at"
+          }
+        }
       }
     ],
     "parameters": {

@@ -6,37 +6,79 @@
       {
         "ordinal": 0,
         "name": "crew_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "crew_records",
+            "name": "crew_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "campaign_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "crew_records",
+            "name": "campaign_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "player_wallet",
-        "type_info": "Bytea"
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "crew_records",
+            "name": "player_wallet"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "headcount",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "crew_records",
+            "name": "headcount"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "xp",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "crew_records",
+            "name": "xp"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "morale",
-        "type_info": "Int2"
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "crew_records",
+            "name": "morale"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "created_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "crew_records",
+            "name": "created_at"
+          }
+        }
       }
     ],
     "parameters": {

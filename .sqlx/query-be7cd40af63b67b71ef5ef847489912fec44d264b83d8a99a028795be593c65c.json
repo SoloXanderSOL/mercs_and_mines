@@ -6,17 +6,35 @@
       {
         "ordinal": 0,
         "name": "wallet_address",
-        "type_info": "Bytea"
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "player_accounts",
+            "name": "wallet_address"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "trust_standing",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "player_accounts",
+            "name": "trust_standing"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "gcn_balance",
-        "type_info": "Int8"
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "player_accounts",
+            "name": "gcn_balance"
+          }
+        }
       }
     ],
     "parameters": {

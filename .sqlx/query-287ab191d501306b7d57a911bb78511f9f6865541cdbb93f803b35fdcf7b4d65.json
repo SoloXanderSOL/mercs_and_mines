@@ -6,67 +6,145 @@
       {
         "ordinal": 0,
         "name": "convoy_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "convoy_id"
+          }
+        }
       },
       {
         "ordinal": 1,
         "name": "sector_id",
-        "type_info": "Uuid"
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "sector_id"
+          }
+        }
       },
       {
         "ordinal": 2,
         "name": "owner_wallet",
-        "type_info": "Bytea"
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "owner_wallet"
+          }
+        }
       },
       {
         "ordinal": 3,
         "name": "origin_q",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "origin_q"
+          }
+        }
       },
       {
         "ordinal": 4,
         "name": "origin_r",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "origin_r"
+          }
+        }
       },
       {
         "ordinal": 5,
         "name": "destination_q",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "destination_q"
+          }
+        }
       },
       {
         "ordinal": 6,
         "name": "destination_r",
-        "type_info": "Int4"
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "destination_r"
+          }
+        }
       },
       {
         "ordinal": 7,
         "name": "route",
-        "type_info": "Jsonb"
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "route"
+          }
+        }
       },
       {
         "ordinal": 8,
         "name": "arrival_time",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "arrival_time"
+          }
+        }
       },
       {
         "ordinal": 9,
         "name": "vehicle_class",
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "vehicle_class"
+          }
+        }
       },
       {
         "ordinal": 10,
         "name": "cargo",
-        "type_info": "Jsonb"
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "cargo"
+          }
+        }
       },
       {
         "ordinal": 11,
         "name": "in_transit",
-        "type_info": "Bool"
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "in_transit"
+          }
+        }
       },
       {
         "ordinal": 12,
         "name": "created_at",
-        "type_info": "Timestamptz"
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "convoy_records",
+            "name": "created_at"
+          }
+        }
       }
     ],
     "parameters": {

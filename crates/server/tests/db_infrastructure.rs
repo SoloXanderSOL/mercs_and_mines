@@ -2492,10 +2492,10 @@ async fn clean_wallet_4g1(pool: &sqlx::PgPool, wallet: &[u8]) {
         .map(|t| format!("SELECT campaign_id FROM {t} WHERE player_wallet = $1"))
         .join(" UNION ")
         + " UNION SELECT campaign_id FROM player_campaign_membership WHERE wallet_address = $1";
-    let campaigns: Vec<uuid::Uuid> = sqlx::query_scalar(&union)
+    let campaigns: Vec<uuid::Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(union))
         .bind(wallet).fetch_all(pool).await.unwrap_or_default();
     for table in ROSTER_TABLES {
-        sqlx::query(&format!("DELETE FROM {table} WHERE player_wallet = $1"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE player_wallet = $1")))
             .bind(wallet).execute(pool).await
             .unwrap_or_else(|e| panic!("{table} cleanup failed: {e}"));
     }
@@ -4559,7 +4559,7 @@ async fn run_with_fake_applied_version(
     .execute(&mut *tx)
     .await
     .expect("insert fake applied migration");
-    let r = m.run_direct(&mut *tx).await;
+    let r = m.run_direct(None, &mut *tx, false).await;
     tx.rollback().await.expect("rollback");
     let (left,): (i64,) = sqlx::query_as("SELECT count(*) FROM _sqlx_migrations WHERE version = 99999")
         .fetch_one(pool)
@@ -5623,9 +5623,9 @@ async fn join_launch_and_first_mission_end_to_end() {
     };
     let mut starters = Vec::new();
     for table in ["commander_records", "foreman_records", "section_records", "crew_records"] {
-        let n: i64 = sqlx::query_scalar(&format!(
+        let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT count(*) FROM {table} WHERE player_wallet = $1 AND acquired_via = 'starter'"
-        ))
+        )))
         .bind(wallet.to_vec())
         .fetch_one(&pool)
         .await
@@ -6313,10 +6313,10 @@ async fn mark_two_starters(
     second: uuid::Uuid,
 ) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
     let sql = format!("UPDATE {table} SET acquired_via = 'starter' WHERE {id_col} = $1");
-    let one = sqlx::query(&sql).bind(first).execute(pool).await
+    let one = sqlx::query(sqlx::AssertSqlSafe(sql.as_str())).bind(first).execute(pool).await
         .unwrap_or_else(|e| panic!("{table}: the first starter must be accepted: {e}"));
     assert_eq!(one.rows_affected(), 1, "{table}: the first starter row must exist");
-    sqlx::query(&sql).bind(second).execute(pool).await
+    sqlx::query(sqlx::AssertSqlSafe(sql)).bind(second).execute(pool).await
 }
 
 /// 5a-1 #1 — a second starter Commander for one (campaign, wallet) is refused.
@@ -6393,7 +6393,7 @@ async fn move_to_non_member_campaign(
         .await
         .expect("create campaign B failed")
         .campaign_id;
-    let res = sqlx::query(&format!("UPDATE {table} SET campaign_id = $1 WHERE {id_col} = $2"))
+    let res = sqlx::query(sqlx::AssertSqlSafe(format!("UPDATE {table} SET campaign_id = $1 WHERE {id_col} = $2")))
         .bind(b).bind(id).execute(pool).await;
     (res, b)
 }
@@ -6571,7 +6571,7 @@ async fn assert_no_pending_campaign(pool: &sqlx::PgPool) {
 
 async fn wallet_rows(pool: &sqlx::PgPool, table: &str, wallet: [u8; 32]) -> i64 {
     let col = if table == "player_campaign_membership" { "wallet_address" } else { "player_wallet" };
-    sqlx::query_scalar(&format!("SELECT count(*) FROM {table} WHERE {col} = $1"))
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table} WHERE {col} = $1")))
         .bind(wallet.to_vec()).fetch_one(pool).await
         .unwrap_or_else(|e| panic!("{table} count failed: {e}"))
 }
@@ -6582,7 +6582,7 @@ async fn campaign_members(pool: &sqlx::PgPool, campaign_id: uuid::Uuid) -> i64 {
 }
 
 async fn acquired_via_of(pool: &sqlx::PgPool, table: &str, id_col: &str, id: uuid::Uuid) -> String {
-    sqlx::query_scalar(&format!("SELECT acquired_via FROM {table} WHERE {id_col} = $1"))
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT acquired_via FROM {table} WHERE {id_col} = $1")))
         .bind(id).fetch_one(pool).await
         .unwrap_or_else(|e| panic!("{table} acquired_via read failed: {e}"))
 }
@@ -6609,7 +6609,7 @@ async fn campaign_join_writes_one_of_each_starter() {
     // campaign behind for the next join test's dirty-DB guard.
     let mut counts = Vec::new();
     for t in ["commander_records", "foreman_records", "section_records", "crew_records"] {
-        let n: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM {t} WHERE campaign_id = $1 AND player_wallet = $2"))
+        let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {t} WHERE campaign_id = $1 AND player_wallet = $2")))
             .bind(ids.campaign_id).bind(wallet.to_vec()).fetch_one(&pool).await.unwrap();
         counts.push((t, n));
     }
@@ -7049,7 +7049,7 @@ async fn seed_active_member(pool: &sqlx::PgPool, wallet: [u8; 32], map_seed: i64
 
 /// Sets a boolean flag (`is_kia` or `is_shattered`) by direct unchecked SQL (test-only).
 async fn set_commander_flag(pool: &sqlx::PgPool, commander_id: uuid::Uuid, column: &str) {
-    let r = sqlx::query(&format!("UPDATE commander_records SET {column} = TRUE WHERE commander_id = $1"))
+    let r = sqlx::query(sqlx::AssertSqlSafe(format!("UPDATE commander_records SET {column} = TRUE WHERE commander_id = $1")))
         .bind(commander_id).execute(pool).await
         .unwrap_or_else(|e| panic!("set {column} failed: {e}"));
     assert_eq!(r.rows_affected(), 1, "set {column}: the Commander must exist");

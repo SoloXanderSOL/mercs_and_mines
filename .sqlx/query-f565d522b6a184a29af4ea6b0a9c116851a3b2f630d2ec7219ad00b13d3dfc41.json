@@ -6,7 +6,13 @@
       {
         "ordinal": 0,
         "name": "victory_tickers",
-        "type_info": "Jsonb"
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "campaign_instances",
+            "name": "victory_tickers"
+          }
+        }
       }
     ],
     "parameters": {
