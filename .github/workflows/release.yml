@@ -15,7 +15,7 @@ env:
   # validate SQL against the real schema. Runners have no database, so verification
   # comes from the committed .sqlx/ cache instead — compile-time checking stays fully
   # intact, it just reads the schema from an artifact rather than a connection.
-  # sqlx 0.8 auto-detects the cache when DATABASE_URL is absent; being explicit means
+  # sqlx falls back to the cache when DATABASE_URL is absent; being explicit means
   # CI can never silently attempt a connection and fail obscurely.
   # Regenerate with `cargo sqlx prepare --workspace -- --all-targets` whenever a query
   # or migration changes, or the build fails here rather than at runtime.
@@ -31,6 +31,10 @@ jobs:
     # and a newer image can link a newer glibc than the host has (GAP-47). Move this pin,
     # the deploy job's pin and the cache key together whenever the droplet is upgraded.
     runs-on: ubuntu-24.04
+    # GAP-78: a hung test (e.g. a deadlock-sensitive one after a guard regression) fails
+    # the run here instead of holding it until GitHub's 6-hour limit. A full run took 4–6
+    # minutes in December 2026.
+    timeout-minutes: 30
     # Versions deliberately match production (Postgres 16, Redis 7): a CI database on a
     # different major version tests the wrong thing. No migration step is needed — the
     # harness runs sqlx::migrate!("../../migrations") against the pool itself.
@@ -171,10 +175,12 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       # The binary is cached under its pinned version: a clean install takes minutes.
-      # Bump the version here and in the install step together.
-      - name: Cache cargo-audit
+      # Bump the version here, in the install step and in the save step together.
+      # GAP-78 F5: restore and save are split, and the save runs right after the install,
+      # so a red audit still keeps the binary (actions/cache saves only on success).
+      - name: Restore cargo-audit
         id: cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: ~/.cargo/bin/cargo-audit
           key: ${{ runner.os }}-ubuntu-24.04-cargo-audit-0.22.2
@@ -182,6 +188,13 @@ jobs:
       - name: Install cargo-audit
         if: steps.cache.outputs.cache-hit != 'true'
         run: cargo install cargo-audit --locked --version 0.22.2
+
+      - name: Save cargo-audit
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: ${{ runner.os }}-ubuntu-24.04-cargo-audit-0.22.2
 
       - name: Run cargo audit
         run: cargo audit

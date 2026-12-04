@@ -8,7 +8,8 @@
 #   0  deployed: the service reports build_sha == EXPECTED_SHA
 #   1  deploy failed; the rollback was VERIFIED (by SHA when the old one was read,
 #      otherwise by health only, and the message says which)
-#   2  the rollback failed or was impossible — production may be down
+#   2  the deploy refused to start (nothing touched; the message says so), or the
+#      rollback failed or was impossible — production may be down
 #
 # No `set -e`: every call that matters is checked where it is made, so a failure picks
 # its own branch instead of aborting halfway through a swap.
@@ -22,6 +23,22 @@ VERSION_URL="${VERSION_URL:-http://127.0.0.1:3000/api/version}"
 SERVICE="${SERVICE:-mercs-and-mines}"
 TIMEOUT_SECS="${TIMEOUT_SECS:-60}"
 POLL_SECS="${POLL_SECS:-2}"
+# The public homepage, fetched through nginx on this host (GAP-78): the real vhost,
+# certificate, root and file permissions, with no DNS or hairpin dependency. Every other
+# check here reads /api/ on loopback, which is how a 404 on / went unnoticed for three
+# days (2026-10-25).
+HOME_URL="${HOME_URL:-https://mercsandmines.com/}"
+HOME_RESOLVE="${HOME_RESOLVE:-mercsandmines.com:443:127.0.0.1}"
+
+# The host contract (GAP-55/56/78). These three commands, and no others, run under
+# `sudo -n`; the host grants them NOPASSWD to the deploy user (absolute paths in sudoers,
+# bare names here, resolved by secure_path). The probe below and every call site read
+# these arrays, so a call can never drift from what the probe checked. The host must also
+# keep nginx's www-data able to traverse to app/ (the setfacl u:www-data:x ACL); the
+# homepage check below fails the deploy if it cannot.
+SUDO_RESET_FAILED=(systemctl reset-failed "$SERVICE")
+SUDO_RESTART=(systemctl restart "$SERVICE")
+SUDO_JOURNAL=(journalctl -u "$SERVICE" -n 50 --no-pager)
 
 CURRENT="$APP_PATH/mercs-server"
 NEW="$APP_PATH/mercs-server.new"
@@ -67,6 +84,13 @@ wait_for_sha() {
   done
 }
 
+# Fetches HOME_URL through nginx once. Succeeds only on HTTP 200; HOME_CODE holds what
+# came back ("000" when there was no answer at all).
+home_ok() {
+  HOME_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$HOME_RESOLVE" "$HOME_URL")
+  [ "$HOME_CODE" = 200 ]
+}
+
 # Polls until HEALTH_URL answers 200, within TIMEOUT_SECS. Used only when the old
 # build's SHA could not be read (a pre-/api/version binary, or the service was down).
 wait_for_health() {
@@ -93,10 +117,10 @@ rollback() {
     echo "Restoring app.prev/..."
     { rm -rf "$APP_DIR" && mv "$APP_PREV" "$APP_DIR"; } || rollback_failed "could not move app.prev/ into place."
   else
-    echo "no app.prev/: app/ was not swapped, so there is nothing to restore."
+    echo "no app.prev/: the host had no app/ before this deploy, so the new app/ stays in place."
   fi
-  sudo -n systemctl reset-failed "$SERVICE" || true
-  sudo -n systemctl restart "$SERVICE" || rollback_failed "systemctl restart failed after the restore."
+  sudo -n "${SUDO_RESET_FAILED[@]}" || true
+  sudo -n "${SUDO_RESTART[@]}" || rollback_failed "systemctl restart failed after the restore."
 
   if [ -n "$OLD_SHA" ]; then
     if wait_for_sha "$OLD_SHA"; then
@@ -115,7 +139,7 @@ rollback() {
 deploy_failed() {
   echo "::error::DEPLOY FAILED — $1"
   echo "----- last 50 journal lines -----"
-  sudo -n journalctl -u "$SERVICE" -n 50 --no-pager || true
+  sudo -n "${SUDO_JOURNAL[@]}" || true
   echo "---------------------------------"
   rollback
 }
@@ -132,10 +156,20 @@ fi
 # Probe every privileged command before anything changes (GAP-55). A refused command
 # would otherwise fail after the swap, and its rollback's restart would be refused too,
 # reporting "production may be down" while the old process is still running untouched.
-for cmd in "systemctl reset-failed $SERVICE" "systemctl restart $SERVICE" "journalctl -u $SERVICE -n 50 --no-pager"; do
-  # shellcheck disable=SC2086  # word-splitting $cmd is the point
-  sudo -n -l $cmd >/dev/null 2>&1 || { echo "::error::sudo -n -l refused '$cmd'. The running service was not touched."; exit 2; }
-done
+probe_sudo() {
+  sudo -n -l "$@" >/dev/null 2>&1 || { echo "::error::sudo -n -l refused '$*'. The running service was not touched."; exit 2; }
+}
+probe_sudo "${SUDO_RESET_FAILED[@]}"
+probe_sudo "${SUDO_RESTART[@]}"
+probe_sudo "${SUDO_JOURNAL[@]}"
+
+# The homepage must already answer through nginx. If it does not, the fault is on the
+# host (nginx, its certificate, or a permission on app/), and swapping builds cannot fix
+# it, so refuse before touching anything. A first deploy has no live app/ to serve yet.
+if [ -d "$APP_DIR" ] && ! home_ok; then
+  echo "::error::$HOME_URL answered $HOME_CODE through nginx before the deploy (want 200). The running service was not touched."
+  exit 2
+fi
 
 # 1. The running build's SHA, read before anything changes.
 OLD_SHA=""
@@ -178,13 +212,16 @@ mv "$APP_NEW" "$APP_DIR" || deploy_failed "could not move app.new/ into place."
 # 4. Restart. `systemctl restart` succeeds once the process forks, so it proves nothing
 # by itself; the SHA poll below is the evidence. main.rs connects Postgres and Redis and
 # runs every migration before it binds, so a served SHA proves the whole startup path.
-sudo -n systemctl reset-failed "$SERVICE" || true
-sudo -n systemctl restart "$SERVICE" || deploy_failed "systemctl restart failed."
+sudo -n "${SUDO_RESET_FAILED[@]}" || true
+sudo -n "${SUDO_RESTART[@]}" || deploy_failed "systemctl restart failed."
 
-# 5. Prove the new build is the one serving.
+# 5. Prove the new build is the one serving, then that the homepage still answers.
 echo "Polling $VERSION_URL for build_sha $EXPECTED_SHA, up to ${TIMEOUT_SECS}s..."
-if wait_for_sha "$EXPECTED_SHA"; then
-  echo "DEPLOYED $EXPECTED_SHA"
-  exit 0
+if ! wait_for_sha "$EXPECTED_SHA"; then
+  deploy_failed "the service did not report build_sha $EXPECTED_SHA within ${TIMEOUT_SECS}s (last seen: $LAST_SHA)."
 fi
-deploy_failed "the service did not report build_sha $EXPECTED_SHA within ${TIMEOUT_SECS}s (last seen: $LAST_SHA)."
+if ! home_ok; then
+  deploy_failed "$HOME_URL answered $HOME_CODE through nginx after the swap (want 200)."
+fi
+echo "DEPLOYED $EXPECTED_SHA"
+exit 0
