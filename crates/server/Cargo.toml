@@ -30,7 +30,7 @@ shared         = { workspace = true }
 sim-engine     = { path = "../sim-engine", features = ["streaming"] }
 dashmap        = "6"
 uuid           = { version = "1", features = ["v4", "serde"] }
-ed25519-dalek  = "2"
+ed25519-dalek  = "3"
 bs58           = "0.5"
 async-trait    = "0.1"
 thiserror      = "1"
