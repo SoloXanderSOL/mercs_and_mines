@@ -33,7 +33,7 @@ uuid           = { version = "1", features = ["v4", "serde"] }
 ed25519-dalek  = "3"
 bs58           = "0.5"
 async-trait    = "0.1"
-thiserror      = "1"
+thiserror      = "2"
 sha2           = "0.10"
 dotenvy        = "0.15"
 sqlx           = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "macros", "migrate", "chrono", "json", "uuid"] }
