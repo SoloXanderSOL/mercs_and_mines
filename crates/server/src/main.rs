@@ -46,7 +46,12 @@ async fn main() {
 
     let redis_client = RedisClient::open(redis_url)
         .expect("Invalid REDIS_URL");
-    let redis_mgr = redis::aio::ConnectionManager::new(redis_client)
+    // No response or connection timeout, as under redis 0.27. redis 1.x defaults to
+    // 500 ms / 1 s; adopting timeouts is its own decision (Dependency_Maintenance).
+    let redis_cfg = redis::aio::ConnectionManagerConfig::new()
+        .set_response_timeout(None)
+        .set_connection_timeout(None);
+    let redis_mgr = redis::aio::ConnectionManager::new_with_config(redis_client, redis_cfg)
         .await
         .expect("Failed to connect to Redis — is REDIS_URL correct and the server reachable?");
     tracing::info!("Redis connection manager ready");
