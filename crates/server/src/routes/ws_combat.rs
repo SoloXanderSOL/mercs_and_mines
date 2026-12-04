@@ -299,7 +299,7 @@ mod tests {
     async fn combat_ws_over_cap_frame_ends_the_session() {
         let mut ws = combat_client().await;
         read_first_tick(&mut ws).await;
-        ws.send(WsMessage::Text("x".repeat(4097))).await.expect("send");
+        ws.send(WsMessage::Text("x".repeat(4097).into())).await.expect("send");
         let msg = next(&mut ws, 5).await.expect("stream ended").expect("read error");
         assert!(matches!(msg, WsMessage::Close(None)), "expected Close(None), got {msg:?}");
         assert!(matches!(next(&mut ws, 5).await, None | Some(Err(_))), "the socket must end after its Close");
@@ -309,7 +309,7 @@ mod tests {
     async fn combat_ws_reads_a_frame_at_the_cap() {
         let mut ws = combat_client().await;
         let first = read_first_tick(&mut ws).await;
-        ws.send(WsMessage::Text("x".repeat(4096))).await.expect("send");
+        ws.send(WsMessage::Text("x".repeat(4096).into())).await.expect("send");
         let msg = next(&mut ws, 5).await.expect("stream ended").expect("read error");
         let WsMessage::Text(text) = msg else { panic!("expected tick 2, got {msg:?}") };
         let tick: CombatTickEvent = serde_json::from_str(&text).expect("tick json");

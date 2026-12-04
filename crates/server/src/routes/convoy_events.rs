@@ -290,7 +290,7 @@ mod tests {
         let (state, id, addr) = live().await;
         let mut ws = connect(addr, id).await;
         wait_for_sender(&state, id, true).await;
-        ws.send(ClientMsg::Text("x".repeat(1025))).await.expect("send");
+        ws.send(ClientMsg::Text("x".repeat(1025).into())).await.expect("send");
         assert_closes(&mut ws).await;
         wait_for_sender(&state, id, false).await;
     }
