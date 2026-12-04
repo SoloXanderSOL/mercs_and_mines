@@ -16,7 +16,7 @@ use crate::state::AppState;
 
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
-        .route("/api/admin/campaign/:campaign_id/launch", post(launch_campaign))
+        .route("/api/admin/campaign/{campaign_id}/launch", post(launch_campaign))
 }
 
 /// Admin auth check. FAIL CLOSED: `expected` being `None` (ADMIN_API_KEY unset) or

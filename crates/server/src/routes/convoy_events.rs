@@ -22,7 +22,7 @@ use crate::state::{AppState, CONVOY_EVENT_CHANNEL};
 const CONVOY_WS_MAX_MESSAGE: usize = 1024;
 
 pub fn router() -> Router<Arc<AppState>> {
-    Router::new().route("/api/campaign/:campaign_id/events/ws", get(convoy_events_ws_handler))
+    Router::new().route("/api/campaign/{campaign_id}/events/ws", get(convoy_events_ws_handler))
 }
 
 /// A member's campaign event stream (GAP-74, 5a-3b). Order: `401` (no session) → `404`
@@ -90,7 +90,7 @@ async fn handle_convoy_ws(mut socket: WebSocket, state: Arc<AppState>, campaign_
                             continue;
                         }
                     };
-                    if socket.send(Message::Text(json)).await.is_err() {
+                    if socket.send(Message::Text(json.into())).await.is_err() {
                         break; // client disconnected
                     }
                 }
@@ -104,7 +104,10 @@ async fn handle_convoy_ws(mut socket: WebSocket, state: Arc<AppState>, campaign_
             },
         }
     }
-    let _ = socket.close().await;
+    // axum 0.8 dropped WebSocket::close(); 0.7's sent a Close frame with no payload and
+    // consumed the socket, which this does explicitly.
+    let _ = socket.send(Message::Close(None)).await;
+    drop(socket);
     // Remove our own sender only: a newer socket may have replaced it (GAP-75).
     let ours = weak.upgrade();
     state

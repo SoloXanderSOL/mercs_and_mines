@@ -179,7 +179,7 @@ async fn handle_ws(
 
                         match serde_json::to_string(&event) {
                             Ok(json) => {
-                                if socket.send(Message::Text(json)).await.is_err() {
+                                if socket.send(Message::Text(json.into())).await.is_err() {
                                     if let Some(tx) = cancel_tx.take() {
                                         let _ = tx.send(());
                                     }
@@ -206,7 +206,8 @@ async fn handle_ws(
 
     // Ensure the resolver task is stopped before we return.
     let _ = resolver_handle.await;
-    let _ = socket.close().await;
+    // axum 0.8 dropped WebSocket::close(); 0.7's sent a Close frame with no payload.
+    let _ = socket.send(Message::Close(None)).await;
 }
 
 #[cfg(test)]

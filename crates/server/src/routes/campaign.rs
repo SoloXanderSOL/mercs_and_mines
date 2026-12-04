@@ -1,9 +1,8 @@
-use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Instant;
 
 use axum::{
-    extract::{ConnectInfo, Path, State},
+    extract::{Path, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::post,
@@ -20,13 +19,13 @@ use crate::state::AppState;
 
 use super::{
     client_ip, conflict, forbidden, internal_error, not_found, service_unavailable, too_many_requests,
-    unauthorized, AppError,
+    unauthorized, AppError, MaybeConnectInfo,
 };
 
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/campaign/join", post(post_campaign_join))
-        .route("/api/campaign/:campaign_id/replacement-commander", post(post_replacement_commander))
+        .route("/api/campaign/{campaign_id}/replacement-commander", post(post_replacement_commander))
 }
 
 /// The response body. Built here so the repository's `StarterIds` never becomes the API
@@ -56,7 +55,7 @@ fn starter_ids_body(ids: &StarterIds) -> serde_json::Value {
 async fn post_campaign_join(
     AuthSession(session): AuthSession,
     State(state): State<Arc<AppState>>,
-    ci: Option<ConnectInfo<SocketAddr>>,
+    ci: MaybeConnectInfo,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
     if !state.config.server.join_enabled {
@@ -110,7 +109,7 @@ async fn post_campaign_join(
 async fn post_replacement_commander(
     AuthSession(token): AuthSession,
     State(state): State<Arc<AppState>>,
-    ci: Option<ConnectInfo<SocketAddr>>,
+    ci: MaybeConnectInfo,
     headers: HeaderMap,
     Path(campaign_id): Path<Uuid>,
 ) -> Result<Response, AppError> {

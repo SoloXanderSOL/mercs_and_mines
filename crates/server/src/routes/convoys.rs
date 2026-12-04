@@ -30,7 +30,7 @@ pub struct DispatchConvoyRequest {
 
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
-        .route("/api/campaign/:campaign_id/convoy/dispatch", post(dispatch_convoy))
+        .route("/api/campaign/{campaign_id}/convoy/dispatch", post(dispatch_convoy))
 }
 
 async fn dispatch_convoy(

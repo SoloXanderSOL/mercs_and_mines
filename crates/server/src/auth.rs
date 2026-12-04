@@ -282,7 +282,6 @@ pub fn admit_session(
 /// Add this as a handler parameter to require authentication.
 pub struct AuthSession(pub SessionToken);
 
-#[axum::async_trait]
 impl<S> FromRequestParts<S> for AuthSession
 where
     S: Send + Sync,

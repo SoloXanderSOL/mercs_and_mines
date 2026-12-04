@@ -13,16 +13,16 @@ path    = "src/lib.rs"
 
 [dev-dependencies]
 http-body-util  = "0.1"
-tower           = { version = "0.4", features = ["util"] }
+tower           = { version = "0.5", features = ["util"] }
 sha2            = "0.10"
 tokio-tungstenite = "0.24"
 futures-util    = "0.3"
 
 [dependencies]
-axum           = { version = "0.7", features = ["ws"] }
+axum           = { version = "0.8", features = ["ws"] }
 tokio          = { version = "1", features = ["full"] }
-tower          = "0.4"
-tower-http     = { version = "0.5", features = ["cors", "fs"] }
+tower          = "0.5"
+tower-http     = { version = "0.7", features = ["cors", "fs"] }
 chrono         = { version = "0.4", features = ["serde"] }
 serde          = { workspace = true }
 serde_json     = { workspace = true }

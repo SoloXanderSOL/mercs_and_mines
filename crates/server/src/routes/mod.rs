@@ -15,7 +15,11 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use axum::{
-    extract::{connect_info::MockConnectInfo, rejection::JsonRejection, ConnectInfo, DefaultBodyLimit, Path, State},
+    extract::{
+        connect_info::MockConnectInfo,
+        rejection::{ExtensionRejection, JsonRejection},
+        ConnectInfo, DefaultBodyLimit, Path, State,
+    },
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Json, Response},
     routing::{get, post},
@@ -105,14 +109,19 @@ fn too_many_requests(r: RetryAfter) -> Response {
         .into_response()
 }
 
+/// A handler's `ConnectInfo` parameter. axum 0.8 no longer extracts `Option<ConnectInfo>`;
+/// a `Result` keeps 0.7's meaning, where a missing extension is `None` (`client_ip` does the `.ok()`).
+pub(crate) type MaybeConnectInfo = Result<ConnectInfo<SocketAddr>, ExtensionRejection>;
+
 /// The request's rate-limit key (`rate_limit::client_key`). `None` means the router was
 /// served without `into_make_service_with_connect_info`, which production never does, so it
 /// is a `500` through `internal_error`. A `Shared` key is journalled on its first request, then at most hourly with a count.
 fn client_ip(
-    ci: Option<ConnectInfo<SocketAddr>>,
+    ci: MaybeConnectInfo,
     headers: &HeaderMap,
     limits: &RateLimits,
 ) -> Result<ClientKey, AppError> {
+    let ci = ci.ok();
     let Some(ConnectInfo(peer)) = ci else {
         return Err(internal_error("no ConnectInfo: router served without into_make_service_with_connect_info"));
     };
@@ -252,7 +261,7 @@ pub const AUTH_BODY_LIMIT: usize = 4096;
 /// body is counted, then answered with axum's own rejection, unchanged.
 async fn post_auth_challenge(
     State(state): State<Arc<AppState>>,
-    ci: Option<ConnectInfo<SocketAddr>>,
+    ci: MaybeConnectInfo,
     headers: HeaderMap,
     body: Result<Json<ChallengeRequest>, JsonRejection>,
 ) -> Result<Response, AppError> {
@@ -298,7 +307,7 @@ async fn post_auth_challenge(
 /// per-wallet limit: the body's wallet is unverified here (GAP-77).
 async fn post_auth_verify(
     State(state): State<Arc<AppState>>,
-    ci: Option<ConnectInfo<SocketAddr>>,
+    ci: MaybeConnectInfo,
     headers: HeaderMap,
     body: Result<Json<VerifyRequest>, JsonRejection>,
 ) -> Result<Response, AppError> {
@@ -854,10 +863,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/combat/resolve",            post(post_combat_resolve))
         .route("/api/combat/pack-assault",       post(post_pack_assault))
         .route("/api/combat/stream/start",       post(post_combat_stream_start))
-        .route("/api/combat/stream/:session_id", get(ws_combat::ws_stream_handler))
-        .route("/api/combat/aar/:session_id",    get(get_combat_aar))
+        .route("/api/combat/stream/{session_id}", get(ws_combat::ws_stream_handler))
+        .route("/api/combat/aar/{session_id}",    get(get_combat_aar))
         .route("/api/ore-run/start",             post(post_ore_run_start))
-        .route("/api/session/:id/integrity",     get(get_session_integrity))
+        .route("/api/session/{id}/integrity",     get(get_session_integrity))
         .merge(admin::router())
         .merge(campaign::router())
         .merge(convoys::router())
