@@ -407,12 +407,14 @@ As of 2026-10-27 (`dev` frozen since 2026-10-25 for the Breakpoint demo):
   the dev-dependencies `tokio-tungstenite` (0.30 since `dac8cbc`) + `futures-util` 0.3. No R7, no migration,
   no `.sqlx/` change. **Pushed and deployed 2026-10-25.**
 
-**462/462 tests green (1 `shared` + 232 `mercs_server` lib + 2 `aar_determinism` + 156
-`db_infrastructure` + 71 `sim_engine`; single-threaded, verified at `52fc384` on rustc
-1.100.1, after the 2026-12-04 dependency maintenance). Workspace version `0.3.0`. `.sqlx/` holds 77 files; the latest migration is
-`0032_usable_replacement_and_card_provenance`. Production `main` = `080d681` (deployed
-2026-12-04: `dbbcd84` INF-6d + the website CTA + the `url` 2.5.9 bump, RUSTSEC-2026-0592,
-+ the RUSTSEC-2026-0620 ignore and the yanked `pin-project-lite` update);
+**465/465 tests green (1 `shared` + 235 `mercs_server` lib + 2 `aar_determinism` + 156
+`db_infrastructure` + 71 `sim_engine`; single-threaded, verified at `aa81cfd` on rustc
+1.100.1, after the 2026-12-08 ore-floor map_gen commits `01c2afe` + `3492771` and the serde_json
+bump). Workspace version `0.3.0`. `.sqlx/` holds 77 files; the latest migration is
+`0032_usable_replacement_and_card_provenance`. Production `main` = `3f33194` (deployed
+2026-12-08: `dbbcd84` INF-6d + the website CTA + the `url` 2.5.9 bump, RUSTSEC-2026-0592,
++ the RUSTSEC-2026-0620 ignore and the yanked `pin-project-lite` update, + serde_json
+1.0.157, RUSTSEC-2026-0649/0650/0659);
 joins ON in production since 2026-10-25.
 Next: the Breakpoint freeze; no §5b until 2026-11-18. Demo work runs on the `breakpoint`
 branch (`Wiki/GDD/Breakpoint_Demo_Plan.md`) and comes back here as reviewed keeper bricks
