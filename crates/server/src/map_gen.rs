@@ -16,6 +16,52 @@ pub const FORWARD_OUTPOST_MIN_RADIUS: u32 = 15;
 pub const FORWARD_OUTPOST_MAX_RADIUS: u32 = 20;
 pub const SPAWN_SEED_NONCE: u32 = 0x9E37_79B9;
 
+/// Tier of every Tectonic Anchor Vein (Director ruling 2026-12-08: Titanium only).
+pub const TECTONIC_ANCHOR_TIER: u8 = 3;
+
+/// One ring band of the ore mix: rings `first_ring..=last_ring`, and each tier's share of
+/// the band's veins in per cent (`weights[0]` is T1, `weights[4]` is T5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VeinTierBand {
+    pub first_ring: u32,
+    pub last_ring: u32,
+    pub weights: [u32; 5],
+}
+
+/// The ore mix by distance (Director ruling 2026-12-08, World_Map_Design § Ore floors).
+/// Tunable. A placed Dynamic Vein's tier is drawn from its ring's band with the Sector's
+/// seeded RNG. A zero weight is a floor: T3 never inside ring 15, T4 never inside ring 23,
+/// T5 never inside ring 26. No band covers rings 0–5 (the Safe Zone) or ring 35 (the
+/// impassable edge). Anchor Veins sit outside this table ([`TECTONIC_ANCHOR_TIER`]).
+pub const VEIN_TIER_WEIGHTS_BY_RING: [VeinTierBand; 6] = [
+    VeinTierBand { first_ring: 6,  last_ring: 14, weights: [65, 35,  0,  0,  0] },
+    VeinTierBand { first_ring: 15, last_ring: 18, weights: [30, 20, 50,  0,  0] },
+    VeinTierBand { first_ring: 19, last_ring: 22, weights: [20, 15, 65,  0,  0] },
+    VeinTierBand { first_ring: 23, last_ring: 25, weights: [15, 10, 35, 40,  0] },
+    VeinTierBand { first_ring: 26, last_ring: 29, weights: [10, 10, 25, 25, 30] },
+    VeinTierBand { first_ring: 30, last_ring: 34, weights: [ 8,  7, 20, 20, 45] },
+];
+
+/// The ore-mix band holding `ring`, if any.
+pub fn vein_tier_band(ring: u32) -> Option<&'static VeinTierBand> {
+    VEIN_TIER_WEIGHTS_BY_RING
+        .iter()
+        .find(|b| (b.first_ring..=b.last_ring).contains(&ring))
+}
+
+/// Draws a tier (1–5) from `band`'s weights: one `roll_int` per vein.
+fn draw_vein_tier(band: &VeinTierBand, rng: &mut Rng) -> u8 {
+    let total: u32 = band.weights.iter().sum();
+    let mut roll = rng.roll_int(0, total - 1);
+    for (i, &w) in band.weights.iter().enumerate() {
+        if roll < w {
+            return i as u8 + 1;
+        }
+        roll -= w;
+    }
+    unreachable!("roll_int(0, total - 1) is below the weights' sum")
+}
+
 const TERRAIN_CUM_ASHEN_PLAINS: f64     = 0.65;
 const TERRAIN_CUM_SCORCHED_DESERT: f64  = 0.75;
 const TERRAIN_CUM_RUINED_CITY: f64      = 0.83;
@@ -285,10 +331,6 @@ fn polar_to_axial(angle_rad: f64, radius: f64) -> (i32, i32) {
     }
 }
 
-fn vein_exists_at(veins: &[MagmaVeinNode], q: i32, r: i32) -> bool {
-    veins.iter().any(|v| v.q == q && v.r == r)
-}
-
 fn terrain_passable_for_vein(
     q: i32,
     r: i32,
@@ -337,7 +379,8 @@ fn place_outpost(
     offset: f64,
     ring: u32,
     terrain: &HashMap<String, HexTerrain>,
-    veins: &[MagmaVeinNode],
+    dynamic_sites: &[(i32, i32)],
+    anchors: &[(i32, i32)],
     outposts: &[(i32, i32)],
 ) -> Option<((i32, i32), (i32, i32))> {
     let ring_len = 6 * ring;
@@ -345,10 +388,8 @@ fn place_outpost(
     let arc_len = (sector + 1) * ring_len / sectors - arc_start;
     let first = ((offset * arc_len as f64) as u32).min(arc_len - 1) as i64;
 
-    let has_vein = |h: (i32, i32)| veins.iter().any(|v| (v.q, v.r) == h);
-    let touches_anchor = |h: (i32, i32)| {
-        veins.iter().any(|v| v.is_tectonic_anchor && hexes_adjacent((v.q, v.r), h))
-    };
+    let has_vein = |h: (i32, i32)| dynamic_sites.contains(&h) || anchors.contains(&h);
+    let touches_anchor = |h: (i32, i32)| anchors.iter().any(|&a| hexes_adjacent(a, h));
     let anchor_rings = FORWARD_OUTPOST_MIN_RADIUS..=FORWARD_OUTPOST_MAX_RADIUS;
 
     for step in 0..arc_len as i64 {
@@ -433,72 +474,27 @@ pub fn generate_sector_map(seed: u32, radius: u32) -> SectorMap {
         rim_hexes: safe_zone_rim,
     };
 
-    let mut magma_veins: Vec<MagmaVeinNode> = Vec::new();
-
-    // Phase B: magma vein placement
-
-    // Band 1: T1–T2, distances 6–12
-    let band1_count = rng.roll_int(20, 30);
-    for _ in 0..band1_count {
-        let angle = rng.next_f64() * 2.0 * PI;
-        let dist = rng.roll_int(6, 12);
-        let (q, r) = polar_to_axial(angle, dist as f64);
-        let actual_dist = hex_axial_distance(q, r, 0, 0);
-        if !terrain_passable_for_vein(q, r, &terrain)
-            || actual_dist <= SAFE_ZONE_RADIUS
-            || vein_exists_at(&magma_veins, q, r)
-        {
-            continue;
+    // Phase B: Dynamic Vein sites. Three placement passes, each rolling a count and then a
+    // distance per vein. They set density only (ODQ-78), not tier: tiers are drawn in
+    // Phase D, after every position is fixed, so the ore mix moves no vein and no outpost.
+    let mut dynamic_sites: Vec<(i32, i32)> = Vec::new();
+    let pass3_max = radius.saturating_sub(2);
+    for (count_min, count_max, dist_min, dist_max) in
+        [(20, 30, 6, 12), (15, 25, 13, 20), (10, 20, 21, pass3_max)]
+    {
+        let count = rng.roll_int(count_min, count_max);
+        for _ in 0..count {
+            let angle = rng.next_f64() * 2.0 * PI;
+            let dist = rng.roll_int(dist_min, dist_max);
+            let (q, r) = polar_to_axial(angle, dist as f64);
+            if !terrain_passable_for_vein(q, r, &terrain)
+                || hex_axial_distance(q, r, 0, 0) <= SAFE_ZONE_RADIUS
+                || dynamic_sites.contains(&(q, r))
+            {
+                continue;
+            }
+            dynamic_sites.push((q, r));
         }
-        let tier = match actual_dist {
-            6..=12 => 1,
-            13..=20 => 3,
-            _ => 5,
-        };
-        magma_veins.push(MagmaVeinNode { q, r, tier, is_tectonic_anchor: false });
-    }
-
-    // Band 2: T3–T4, distances 13–20
-    let band2_count = rng.roll_int(15, 25);
-    for _ in 0..band2_count {
-        let angle = rng.next_f64() * 2.0 * PI;
-        let dist = rng.roll_int(13, 20);
-        let (q, r) = polar_to_axial(angle, dist as f64);
-        let actual_dist = hex_axial_distance(q, r, 0, 0);
-        if !terrain_passable_for_vein(q, r, &terrain)
-            || actual_dist <= SAFE_ZONE_RADIUS
-            || vein_exists_at(&magma_veins, q, r)
-        {
-            continue;
-        }
-        let tier = match actual_dist {
-            6..=12 => 1,
-            13..=20 => 3,
-            _ => 5,
-        };
-        magma_veins.push(MagmaVeinNode { q, r, tier, is_tectonic_anchor: false });
-    }
-
-    // Band 3: T5, distances 21 to radius-2
-    let band3_count = rng.roll_int(10, 20);
-    let band3_max = radius.saturating_sub(2);
-    for _ in 0..band3_count {
-        let angle = rng.next_f64() * 2.0 * PI;
-        let dist = rng.roll_int(21, band3_max);
-        let (q, r) = polar_to_axial(angle, dist as f64);
-        let actual_dist = hex_axial_distance(q, r, 0, 0);
-        if !terrain_passable_for_vein(q, r, &terrain)
-            || actual_dist <= SAFE_ZONE_RADIUS
-            || vein_exists_at(&magma_veins, q, r)
-        {
-            continue;
-        }
-        let tier = match actual_dist {
-            6..=12 => 1,
-            13..=20 => 3,
-            _ => 5,
-        };
-        magma_veins.push(MagmaVeinNode { q, r, tier, is_tectonic_anchor: false });
     }
 
     // Phase C: forward outpost placement. Each Outpost sits on its rolled ring (15–20), in
@@ -509,13 +505,14 @@ pub fn generate_sector_map(seed: u32, radius: u32) -> SectorMap {
     // The RNG draws are the same as before: the count, then per Outpost one offset and one ring.
     let outpost_count = rng.roll_int(FORWARD_OUTPOST_COUNT_MIN, FORWARD_OUTPOST_COUNT_MAX);
     let mut outposts: Vec<(i32, i32)> = Vec::new();
+    let mut anchor_sites: Vec<(i32, i32)> = Vec::new();
 
     for i in 0..outpost_count {
         let offset = rng.next_f64();
         let ring = rng.roll_int(FORWARD_OUTPOST_MIN_RADIUS, FORWARD_OUTPOST_MAX_RADIUS);
-        let Some(((oq, or_), (aq, ar))) =
-            place_outpost(i, outpost_count, offset, ring, &terrain, &magma_veins, &outposts)
-        else {
+        let Some((outpost, anchor)) = place_outpost(
+            i, outpost_count, offset, ring, &terrain, &dynamic_sites, &anchor_sites, &outposts,
+        ) else {
             // Not reached at the canon radius: a sector holds at least 18 hexes of its ring.
             tracing::warn!(
                 sector = i,
@@ -524,9 +521,25 @@ pub fn generate_sector_map(seed: u32, radius: u32) -> SectorMap {
             );
             continue;
         };
-        terrain.insert(format!("{},{}", oq, or_), HexTerrain::GunOutpost);
-        outposts.push((oq, or_));
-        magma_veins.push(MagmaVeinNode { q: aq, r: ar, tier: 3, is_tectonic_anchor: true });
+        terrain.insert(format!("{},{}", outpost.0, outpost.1), HexTerrain::GunOutpost);
+        outposts.push(outpost);
+        anchor_sites.push(anchor);
+    }
+
+    // Phase D: the ore mix. Each Dynamic Vein, in placement order, draws its tier from its
+    // ring's band. At the canon radius every site has a band: Phase B refuses rings 0–5,
+    // and the edge ring is Mountain. A site in no band (a larger test radius only) has no
+    // ore under the ruling, so it gets no vein.
+    let mut magma_veins: Vec<MagmaVeinNode> =
+        Vec::with_capacity(dynamic_sites.len() + anchor_sites.len());
+    for (q, r) in dynamic_sites {
+        let Some(band) = vein_tier_band(hex_axial_distance(q, r, 0, 0)) else { continue };
+        let tier = draw_vein_tier(band, &mut rng);
+        magma_veins.push(MagmaVeinNode { q, r, tier, is_tectonic_anchor: false });
+    }
+    // Anchor Veins sit outside the table: always tier 3.
+    for (q, r) in anchor_sites {
+        magma_veins.push(MagmaVeinNode { q, r, tier: TECTONIC_ANCHOR_TIER, is_tectonic_anchor: true });
     }
 
     SectorMap { radius, terrain, magma_veins, safe_zone }
@@ -590,24 +603,105 @@ mod tests {
         }
     }
 
+    // Canon literals (Director ruling 2026-12-08, World_Map_Design § Ore floors), written out
+    // here rather than read from VEIN_TIER_WEIGHTS_BY_RING, so a wrong table fails these tests.
+    const CANON_BANDS: [(u32, u32, [u32; 5]); 6] = [
+        (6, 14, [65, 35, 0, 0, 0]),
+        (15, 18, [30, 20, 50, 0, 0]),
+        (19, 22, [20, 15, 65, 0, 0]),
+        (23, 25, [15, 10, 35, 40, 0]),
+        (26, 29, [10, 10, 25, 25, 30]),
+        (30, 34, [8, 7, 20, 20, 45]),
+    ];
+
+    fn canon_band_index(ring: u32) -> usize {
+        CANON_BANDS
+            .iter()
+            .position(|&(lo, hi, _)| (lo..=hi).contains(&ring))
+            .unwrap_or_else(|| panic!("ring {ring} is in no canon band"))
+    }
+
+    fn ring_of(v: &MagmaVeinNode) -> u32 {
+        hex_axial_distance(v.q, v.r, 0, 0)
+    }
+
     #[test]
-    fn test_vein_tiers_match_distance_bands() {
-        let map = generate_sector_map(12345, MAP_RADIUS_HEXES);
-        for vein in &map.magma_veins {
-            if vein.is_tectonic_anchor {
-                continue;
+    fn vein_tiers_respect_the_ore_floors() {
+        let mut checked = 0usize;
+        for seed in 0u32..50 {
+            let map = generate_sector_map(seed, MAP_RADIUS_HEXES);
+            for v in &map.magma_veins {
+                let ring = ring_of(v);
+                assert!(ring >= 6, "seed {seed}: vein at ({},{}) is inside ring 6 (ring {ring})", v.q, v.r);
+                assert!(ring <= 34, "seed {seed}: vein at ({},{}) is on ring {ring}", v.q, v.r);
+                assert!((1..=5).contains(&v.tier), "seed {seed}: vein tier {} out of range", v.tier);
+                let floor = match v.tier {
+                    1 | 2 => 6,
+                    3 => 15,
+                    4 => 23,
+                    _ => 26,
+                };
+                assert!(
+                    ring >= floor,
+                    "seed {seed}: T{} vein at ({},{}) sits on ring {ring}, inside its floor {floor}",
+                    v.tier, v.q, v.r
+                );
+                checked += 1;
             }
-            let dist = hex_axial_distance(vein.q, vein.r, 0, 0);
-            let expected_tier: u8 = match dist {
-                6..=12 => 1,
-                13..=20 => 3,
-                _ => 5,
-            };
-            assert_eq!(
-                vein.tier, expected_tier,
-                "vein at ({},{}) dist {} has tier {} but expected {}",
-                vein.q, vein.r, dist, vein.tier, expected_tier
-            );
+        }
+        assert!(checked > 0, "no veins generated");
+    }
+
+    #[test]
+    fn every_tectonic_anchor_vein_is_tier_3() {
+        let mut anchors = 0usize;
+        for seed in 0u32..50 {
+            let map = generate_sector_map(seed, MAP_RADIUS_HEXES);
+            for v in map.magma_veins.iter().filter(|v| v.is_tectonic_anchor) {
+                assert_eq!(v.tier, 3, "seed {seed}: anchor at ({},{}) is T{}", v.q, v.r, v.tier);
+                anchors += 1;
+            }
+        }
+        assert!(anchors > 0, "no anchors placed across 50 seeds");
+    }
+
+    #[test]
+    fn low_tier_veins_appear_in_every_band() {
+        // A floor is not a wall: T1 and T2 keep turning up out to the 30–34 band.
+        let mut seen = [[false; 2]; 6];
+        for seed in 0u32..50 {
+            let map = generate_sector_map(seed, MAP_RADIUS_HEXES);
+            for v in map.magma_veins.iter().filter(|v| !v.is_tectonic_anchor && v.tier <= 2) {
+                seen[canon_band_index(ring_of(v))][v.tier as usize - 1] = true;
+            }
+        }
+        for (i, &(lo, hi, _)) in CANON_BANDS.iter().enumerate() {
+            assert!(seen[i][0], "no T1 vein in rings {lo}–{hi} across 50 seeds");
+            assert!(seen[i][1], "no T2 vein in rings {lo}–{hi} across 50 seeds");
+        }
+    }
+
+    #[test]
+    fn vein_tier_shares_match_the_ore_mix() {
+        let mut counts = [[0u32; 5]; 6];
+        for seed in 0u32..200 {
+            let map = generate_sector_map(seed, MAP_RADIUS_HEXES);
+            for v in map.magma_veins.iter().filter(|v| !v.is_tectonic_anchor) {
+                counts[canon_band_index(ring_of(v))][v.tier as usize - 1] += 1;
+            }
+        }
+        for (i, &(lo, hi, weights)) in CANON_BANDS.iter().enumerate() {
+            let total: u32 = counts[i].iter().sum();
+            assert!(total > 0, "no veins in rings {lo}–{hi} across 200 seeds");
+            for t in 0..5 {
+                let observed = 100.0 * counts[i][t] as f64 / total as f64;
+                let expected = weights[t] as f64;
+                assert!(
+                    (observed - expected).abs() <= 5.0,
+                    "rings {lo}–{hi}: T{} share {observed:.1}% vs canon {expected}% (n = {total}, counts {:?})",
+                    t + 1, counts[i]
+                );
+            }
         }
     }
 
