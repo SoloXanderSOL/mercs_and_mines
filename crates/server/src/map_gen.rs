@@ -298,6 +298,87 @@ fn terrain_passable_for_vein(
     !terrain.get(&key).map(|t| t.is_impassable()).unwrap_or(true)
 }
 
+/// Axial steps to the six neighbours of a hex, in ring-walk order.
+const HEX_DIRECTIONS: [(i32, i32); 6] = [(1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1)];
+
+fn hexes_adjacent(a: (i32, i32), b: (i32, i32)) -> bool {
+    hex_axial_distance(a.0, a.1, b.0, b.1) == 1
+}
+
+/// The `index`-th hex (0 ≤ index < 6·ring) of the ring at axial distance `ring` from the
+/// centre, walking the ring in one direction from (−ring, ring). Every hex it returns is
+/// exactly on `ring`, and consecutive indices are adjacent, so an index range is an arc.
+fn ring_hex(ring: u32, index: u32) -> (i32, i32) {
+    let side_len = ring as i32;
+    let (mut q, mut r) = (-side_len, side_len);
+    let mut remaining = index as i32;
+    for &(dq, dr) in &HEX_DIRECTIONS {
+        let steps = remaining.min(side_len);
+        q += dq * steps;
+        r += dr * steps;
+        remaining -= steps;
+    }
+    (q, r)
+}
+
+/// Picks one Forward Outpost hex and its Tectonic Anchor for angular sector `sector` of
+/// `sectors`, on ring `ring`. The sector is the arc `[sector·6r/sectors, (sector+1)·6r/sectors)`
+/// of that ring; `offset` (in [0, 1)) picks the starting hex in the arc, and the search walks
+/// outward from it along the arc, never leaving the arc or the ring.
+///
+/// An Outpost hex is passable, holds no vein and no Outpost, and touches no existing Anchor.
+/// Its Anchor is the first neighbour (in `HEX_DIRECTIONS` order) that is on the Outpost rings
+/// (`FORWARD_OUTPOST_MIN_RADIUS..=FORWARD_OUTPOST_MAX_RADIUS`, canon Anchor rings too), passable,
+/// free of veins and Outposts, and touches no other Outpost. So every Outpost ends with exactly
+/// one adjacent Anchor.
+fn place_outpost(
+    sector: u32,
+    sectors: u32,
+    offset: f64,
+    ring: u32,
+    terrain: &HashMap<String, HexTerrain>,
+    veins: &[MagmaVeinNode],
+    outposts: &[(i32, i32)],
+) -> Option<((i32, i32), (i32, i32))> {
+    let ring_len = 6 * ring;
+    let arc_start = sector * ring_len / sectors;
+    let arc_len = (sector + 1) * ring_len / sectors - arc_start;
+    let first = ((offset * arc_len as f64) as u32).min(arc_len - 1) as i64;
+
+    let has_vein = |h: (i32, i32)| veins.iter().any(|v| (v.q, v.r) == h);
+    let touches_anchor = |h: (i32, i32)| {
+        veins.iter().any(|v| v.is_tectonic_anchor && hexes_adjacent((v.q, v.r), h))
+    };
+    let anchor_rings = FORWARD_OUTPOST_MIN_RADIUS..=FORWARD_OUTPOST_MAX_RADIUS;
+
+    for step in 0..arc_len as i64 {
+        for rel in [first + step, first - step].into_iter().take(if step == 0 { 1 } else { 2 }) {
+            if rel < 0 || rel >= arc_len as i64 {
+                continue;
+            }
+            let outpost = ring_hex(ring, arc_start + rel as u32);
+            if !terrain_passable_for_vein(outpost.0, outpost.1, terrain)
+                || has_vein(outpost)
+                || outposts.contains(&outpost)
+                || touches_anchor(outpost)
+            {
+                continue;
+            }
+            let anchor = HEX_DIRECTIONS.iter().map(|&(dq, dr)| (outpost.0 + dq, outpost.1 + dr)).find(|&n| {
+                anchor_rings.contains(&hex_axial_distance(n.0, n.1, 0, 0))
+                    && terrain_passable_for_vein(n.0, n.1, terrain)
+                    && !has_vein(n)
+                    && !outposts.contains(&n)
+                    && !outposts.iter().any(|&o| hexes_adjacent(o, n))
+            });
+            if let Some(anchor) = anchor {
+                return Some((outpost, anchor));
+            }
+        }
+    }
+    None
+}
+
 pub fn generate_sector_map(seed: u32, radius: u32) -> SectorMap {
     let mut rng = Rng::new(seed);
     let mut terrain: HashMap<String, HexTerrain> = HashMap::new();
@@ -420,58 +501,32 @@ pub fn generate_sector_map(seed: u32, radius: u32) -> SectorMap {
         magma_veins.push(MagmaVeinNode { q, r, tier, is_tectonic_anchor: false });
     }
 
-    // Phase C: forward outpost placement
+    // Phase C: forward outpost placement. Each Outpost sits on its rolled ring (15–20), in
+    // its own angular sector, with exactly one Tectonic Anchor beside it, also on rings
+    // 15–20 (World_Map_Design: Outposts at distance 15–20; Magma_Vein: Anchors at 15–20,
+    // one per angular sector). `ring_hex` keeps the ring exactly; `polar_to_axial` does not
+    // (it lands a rolled radius r anywhere on rings ~0.71r–1.41r), so it is not used here.
+    // The RNG draws are the same as before: the count, then per Outpost one offset and one ring.
     let outpost_count = rng.roll_int(FORWARD_OUTPOST_COUNT_MIN, FORWARD_OUTPOST_COUNT_MAX);
-    let sector_angle = 2.0 * PI / outpost_count as f64;
-
-    const NEIGHBOURS: [(i32, i32); 6] =
-        [(1, 0), (-1, 0), (0, 1), (0, -1), (1, -1), (-1, 1)];
+    let mut outposts: Vec<(i32, i32)> = Vec::new();
 
     for i in 0..outpost_count {
-        let base_angle = i as f64 * sector_angle;
-        let angular_offset = rng.next_f64() * sector_angle;
-        let angle = base_angle + angular_offset;
-        let dist = rng.roll_int(FORWARD_OUTPOST_MIN_RADIUS, FORWARD_OUTPOST_MAX_RADIUS);
-        let (q, r) = polar_to_axial(angle, dist as f64);
-
-        let (oq, or_) = {
-            let key = format!("{},{}", q, r);
-            if terrain.get(&key).map(|t| t.is_impassable()).unwrap_or(false) {
-                polar_to_axial(base_angle + sector_angle * 0.5, dist as f64)
-            } else {
-                (q, r)
-            }
-        };
-
-        terrain.insert(format!("{},{}", oq, or_), HexTerrain::GunOutpost);
-
-        // Place tectonic anchor on a valid ring-1 neighbour.
-        // Placement tolerance is ±2 from the rolled radius, not ±1.
-        // polar_to_axial cube-rounding can snap the outpost position ±1 beyond the
-        // rolled FORWARD_OUTPOST_MIN/MAX_RADIUS band; the GunOutpost→anchor neighbour
-        // step adds another ±1. Both drift sources must be accounted for here.
-        let mut anchor_placed = false;
-        for &(dq, dr) in &NEIGHBOURS {
-            let nq = oq + dq;
-            let nr = or_ + dr;
-            let ndist = hex_axial_distance(nq, nr, 0, 0);
-            if ndist > radius - 1 { continue; }
-            if !terrain_passable_for_vein(nq, nr, &terrain) { continue; }
-            if ndist <= SAFE_ZONE_RADIUS { continue; }
-            if vein_exists_at(&magma_veins, nq, nr) { continue; }
-            magma_veins.push(MagmaVeinNode { q: nq, r: nr, tier: 3, is_tectonic_anchor: true });
-            anchor_placed = true;
-            break;
-        }
-
-        if !anchor_placed {
+        let offset = rng.next_f64();
+        let ring = rng.roll_int(FORWARD_OUTPOST_MIN_RADIUS, FORWARD_OUTPOST_MAX_RADIUS);
+        let Some(((oq, or_), (aq, ar))) =
+            place_outpost(i, outpost_count, offset, ring, &terrain, &magma_veins, &outposts)
+        else {
+            // Not reached at the canon radius: a sector holds at least 18 hexes of its ring.
             tracing::warn!(
-                outpost_q = oq,
-                outpost_r = or_,
-                "Forward Outpost placed with no valid ring-1 Tectonic Anchor slot; \
-                 outpost has no adjacent anchor vein"
+                sector = i,
+                ring,
+                "Forward Outpost: no hex in its sector of its ring has a valid Tectonic Anchor slot"
             );
-        }
+            continue;
+        };
+        terrain.insert(format!("{},{}", oq, or_), HexTerrain::GunOutpost);
+        outposts.push((oq, or_));
+        magma_veins.push(MagmaVeinNode { q: aq, r: ar, tier: 3, is_tectonic_anchor: true });
     }
 
     SectorMap { radius, terrain, magma_veins, safe_zone }
@@ -571,23 +626,50 @@ mod tests {
     }
 
     #[test]
-    fn test_tectonic_anchors_exist_at_expected_radius() {
-        let map = generate_sector_map(12345, MAP_RADIUS_HEXES);
-        let anchors: Vec<&MagmaVeinNode> =
-            map.magma_veins.iter().filter(|v| v.is_tectonic_anchor).collect();
-        assert!(!anchors.is_empty(), "no tectonic anchors placed");
-        // polar_to_axial cube-rounding can snap an outpost ±1 beyond the rolled radius,
-        // and the neighbour step adds another ±1, so effective tolerance is ±2.
-        let lo = FORWARD_OUTPOST_MIN_RADIUS.saturating_sub(2);
-        let hi = FORWARD_OUTPOST_MAX_RADIUS + 2;
-        for anchor in anchors {
-            let dist = hex_axial_distance(anchor.q, anchor.r, 0, 0);
+    fn outposts_and_anchors_sit_on_rings_15_to_20_in_pairs() {
+        // Canon literals (World_Map_Design: Outposts at distance 15–20, each next to an
+        // Anchor; Magma_Vein: Anchors at 15–20), not read from the FORWARD_OUTPOST_* consts.
+        let rings = 15..=20u32;
+        let mut outpost_total = 0usize;
+        for seed in 0u32..50 {
+            let map = generate_sector_map(seed, MAP_RADIUS_HEXES);
+            let outposts: Vec<(i32, i32)> = map
+                .terrain
+                .iter()
+                .filter(|(_, t)| **t == HexTerrain::GunOutpost)
+                .map(|(k, _)| {
+                    let p: Vec<i32> = k.split(',').map(|s| s.parse().unwrap()).collect();
+                    (p[0], p[1])
+                })
+                .collect();
+            let anchors: Vec<(i32, i32)> = map
+                .magma_veins
+                .iter()
+                .filter(|v| v.is_tectonic_anchor)
+                .map(|v| (v.q, v.r))
+                .collect();
             assert!(
-                dist >= lo && dist <= hi,
-                "tectonic anchor at ({},{}) dist {} is outside expected range {}-{}",
-                anchor.q, anchor.r, dist, lo, hi
+                (3..=5).contains(&outposts.len()),
+                "seed {seed}: {} Outposts, canon is 3–5",
+                outposts.len()
             );
+            assert_eq!(anchors.len(), outposts.len(), "seed {seed}: one Anchor per Outpost");
+            for &(q, r) in &outposts {
+                let ring = hex_axial_distance(q, r, 0, 0);
+                assert!(rings.contains(&ring), "seed {seed}: Outpost at ({q},{r}) is on ring {ring}");
+                let adjacent = anchors
+                    .iter()
+                    .filter(|&&(aq, ar)| hex_axial_distance(q, r, aq, ar) == 1)
+                    .count();
+                assert_eq!(adjacent, 1, "seed {seed}: Outpost at ({q},{r}) has {adjacent} adjacent Anchors");
+            }
+            for &(q, r) in &anchors {
+                let ring = hex_axial_distance(q, r, 0, 0);
+                assert!(rings.contains(&ring), "seed {seed}: Anchor at ({q},{r}) is on ring {ring}");
+            }
+            outpost_total += outposts.len();
         }
+        assert!(outpost_total >= 150, "fewer than 3 Outposts per map over 50 seeds");
     }
 
     #[test]
