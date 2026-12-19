@@ -311,6 +311,23 @@ section { position: relative; z-index: 2; }
   letter-spacing: 0.08em;
 }
 
+.hero-follow {
+  max-width: 34rem;
+  font-size: 1rem;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.hero-follow a,
+.footer-follow a {
+  color: var(--amber);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.hero-follow a:hover,
+.footer-follow a:hover { color: var(--text); }
+
 /* ─── BUTTONS ─── */
 .btn {
   display: inline-flex;
@@ -646,6 +663,11 @@ section { position: relative; z-index: 2; }
   border-top: 1px solid var(--border-dim);
   padding: 2.5rem 2.5rem;
   text-align: center;
+}
+
+.footer-follow {
+  margin-bottom: 1.25rem;
+  font-size: 0.9rem;
 }
 
 .footer-legal {
