@@ -20,7 +20,7 @@ import { createCheckout } from './checkout.js';
 import { renderReveal } from './reveal.js';
 import { HexMap, PALETTE, TERRAIN_ORDER, OVERLAY } from './hexmap.js';
 import { createBattle } from './battle.js';
-import { mountWaysIn, resumeRemembered, deskNote } from './demo_ways_in.js'; // demo-only (ODQ-69; resumeRemembered BP-26; deskNote BP-48)
+import { mountWaysIn, resumeRemembered, deskNote, startPlay } from './demo_ways_in.js'; // demo-only (ODQ-69; resumeRemembered BP-26; deskNote BP-48; startPlay BP-50)
 import { mountOps } from './demo_ops.js'; // demo-only (BP-9a)
 
 // Booth copy, verbatim from the BP-3a-1, BP-3a-1b, BP-3a-2 and BP-3b-2 prompts (the battle's own
@@ -174,7 +174,9 @@ function armHubTap() {
 function onStart() {
   if (!music.src) music.src = MUSIC_SRC;
   music.play().catch(() => { /* audio blocked or failed: play on without it */ });
-  toSignIn(pendingNotice);
+  const notice = pendingNotice;
+  pendingNotice = '';
+  startPlay(notice); // demo-only (BP-50): signs a throwaway in with no choice; `dev` calls toSignIn(notice)
 }
 
 // ── sign-in ─────────────────────────────────────────────────────────────────
@@ -571,7 +573,7 @@ function startFresh() {
 
 fillCopy();
 buildLegend();
-mountWaysIn({ $, onSignIn, show, toSignIn, enterCampaign }); // demo-only (ODQ-69; show/toSignIn/enterCampaign BP-26)
+mountWaysIn({ $, show, toSignIn, enterCampaign, note, signInCopy }); // demo-only (ODQ-69; show/toSignIn/enterCampaign BP-26; note/signInCopy BP-50)
 wire();
 battle = createBattle({
   $, DEBUG, music, show, showError, handleError, note, enterHub, enterCampaign,
