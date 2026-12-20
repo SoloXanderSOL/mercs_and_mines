@@ -157,11 +157,9 @@ export function createBattle(deps) {
   let oneRookie = null;      // the debug checkbox, created only under DEBUG
   let onBriefingBack = null; // set by openMission; a briefing from the mission list goes back to the list
 
+  // main.js decides whether it sounds (BP-52: only while the tab shows and the player hasn't muted).
   function music(src, loop = true) {
-    deps.music.pause();
-    deps.music.src = src;
-    deps.music.loop = loop; // victory and defeat play once, then silence
-    deps.music.play().catch(() => { /* audio blocked or failed: play on without it */ });
+    deps.cueMusic(src, loop); // victory and defeat play once, then silence
   }
 
   // A still loads only when its screen opens (no preload). The hook may pick the picture; the keeper's

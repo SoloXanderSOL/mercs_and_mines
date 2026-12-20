@@ -135,45 +135,123 @@ function handleError(e, retry) {
   return showError(COPY.generic, retry);
 }
 
-// ── title ───────────────────────────────────────────────────────────────────
-// Nothing is fetched before the first tap (Reviewer BP-3a-1 F6): no src, no preload.
+// ── music (BP-52) ───────────────────────────────────────────────────────────
+// One element for the whole demo. It sounds only while the tab is visible and the player has not
+// muted: the gate. When the gate closes, the track is parked: its place is noted and it is
+// unloaded (no src), so the phone has nothing to show a media card for. When the gate opens, the
+// wanted track loads again and resumes from that place. Every cue goes through cueMusic.
+// Nothing is fetched before the first cue (Reviewer BP-3a-1 F6): no src, no preload.
 const MUSIC_SRC = 'assets/music/pre_battle.mp3';
 const music = new Audio();
 music.preload = 'none';
 music.loop = true;
 music.volume = 0.5;
 
-// The mute button sits on every screen; its state is kept for the tab (BP-3c-3).
+let wanted = null;      // the track the game wants: { src (absolute), loop, at (seconds) }, or null
+let pendingSeek = null; // the latest load's loadedmetadata listener, until it runs
+let tapArmed = false;
+
+function gateOpen() {
+  return document.visibilityState === 'visible' && !store.muted();
+}
+
+function cancelSeek() {
+  if (pendingSeek) music.removeEventListener('loadedmetadata', pendingSeek);
+  pendingSeek = null;
+}
+
+// Drops the loaded track, if any. A play() still pending rejects (AbortError) into armTap.
+function unload() {
+  cancelSeek();
+  if (!music.hasAttribute('src')) return;
+  music.pause();
+  music.removeAttribute('src');
+  music.load();
+}
+
+// The gate closed: note the place (unless the last load had not reached it yet), then unload.
+function park() {
+  if (wanted && pendingSeek === null && music.src === wanted.src) wanted.at = music.currentTime;
+  unload();
+}
+
+// Loads the wanted track and plays it from wanted.at. play() is called at once, because preload
+// 'none' fetches nothing until play(); the seek waits for the metadata.
+function sound() {
+  cancelSeek();
+  music.src = wanted.src;
+  music.loop = wanted.loop;
+  const at = wanted.at;
+  if (at > 0) {
+    pendingSeek = () => {
+      pendingSeek = null;
+      try { music.currentTime = at; } catch { /* not seekable: it plays from the start */ }
+    };
+    music.addEventListener('loadedmetadata', pendingSeek, { once: true });
+  }
+  music.play().catch(armTap);
+}
+
+// If the gate is open and the wanted track is not playing, play it. Safe to call at any time.
+function resume() {
+  if (!wanted || !gateOpen()) return;
+  if (music.src === wanted.src) {
+    if (music.paused) music.play().catch(armTap); // paused from outside (another app took the audio)
+    return;
+  }
+  sound();
+}
+
+// Refused (the browser's autoplay rule) or cut short: the next tap on any screen tries again.
+function armTap() {
+  if (tapArmed) return;
+  tapArmed = true;
+  document.addEventListener('click', () => { tapArmed = false; resume(); }, { capture: true, once: true });
+}
+
+// The one way to ask for a track. The track already wanted keeps its place; a new one starts at 0
+// and the old one is dropped, so nothing stays loaded while the gate is closed.
+function cueMusic(path, loop = true) {
+  const src = new URL(path, document.baseURI).href;
+  if (!wanted || wanted.src !== src) {
+    wanted = { src, loop, at: 0 };
+    unload();
+  }
+  resume();
+}
+
+// Victory and defeat play once (loop false). Once over, they are no longer wanted and are dropped.
+music.addEventListener('ended', () => { if (!music.loop) { wanted = null; unload(); } });
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') resume();
+  else park();
+});
+
+// The mute button sits on every screen; its state is kept for the tab (BP-3c-3). Mute parks the
+// track and unmute resumes it (BP-52); the element itself is never muted.
 function applyMute() {
   const muted = store.muted();
-  music.muted = muted;
+  music.muted = false;
   const button = $('btn-mute');
   button.textContent = muted ? '🔇' : '🔊';
   button.setAttribute('aria-pressed', String(muted));
   button.setAttribute('aria-label', muted ? COPY.muteOff : COPY.muteOn);
+  if (muted) park();
+  else resume();
 }
 
 // The hub's track when the map shows (BP-3c-5): after a reload or a Retry nothing else cues it.
-// A hub track already playing is left alone. A muted element plays silently (applyMute). If the
-// browser blocks it, the next tap while the hub shows starts it.
-let hubTapArmed = false;
+// A hub track already wanted keeps its place.
 function hubMusic() {
-  const src = new URL(MUSIC_SRC, document.baseURI).href;
-  if (music.src === src && !music.paused) return;
-  if (music.src !== src) music.src = src;
-  music.loop = true;
-  music.play().catch(armHubTap);
-}
-function armHubTap() {
-  if (hubTapArmed) return;
-  hubTapArmed = true;
-  document.addEventListener('click', () => { hubTapArmed = false; if (!$('screen-hub').hidden) hubMusic(); }, { capture: true, once: true });
+  cueMusic(MUSIC_SRC);
 }
 
 // The tap never waits: the music starts when it has buffered, and sign-in shows at once.
+// A track already wanted (a 401 brought the player back here) keeps its place.
 function onStart() {
-  if (!music.src) music.src = MUSIC_SRC;
-  music.play().catch(() => { /* audio blocked or failed: play on without it */ });
+  if (!wanted) cueMusic(MUSIC_SRC);
+  else resume();
   const notice = pendingNotice;
   pendingNotice = '';
   startPlay(notice); // demo-only (BP-50): signs a throwaway in with no choice; `dev` calls toSignIn(notice)
@@ -576,7 +654,7 @@ buildLegend();
 mountWaysIn({ $, show, toSignIn, enterCampaign, note, signInCopy }); // demo-only (ODQ-69; show/toSignIn/enterCampaign BP-26; note/signInCopy BP-50)
 wire();
 battle = createBattle({
-  $, DEBUG, music, show, showError, handleError, note, enterHub, enterCampaign,
+  $, DEBUG, cueMusic, show, showError, handleError, note, enterHub, enterCampaign,
   reloadRoster, staleCampaign, startFresh,
   offerCheckout: then => checkout.offer(then),
   genericText: COPY.generic,
